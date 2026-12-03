@@ -30,11 +30,10 @@ A custom manager uses `tags.FromFor[CustomTag](ctx).For(&post)`. Its model adapt
 Here's how you can add some tags:
 
 ```go
-err := tags.Attach(ctx, &post, tags.Names("tag 1"))
-if err != nil {
+if err := tags.Attach(ctx, &post, tags.Names("tag 1")); err != nil {
     return err
 }
-err = tagged.Attach(ctx, tags.Names("tag 2", "tag 3"))
+return tagged.Attach(ctx, tags.Names("tag 2", "tag 3"))
 ```
 
 The tags are stored in the `tags` table. Existing names or slugs are reused, and a model has each tag attached only once. Mix saved tags with names using `[]tags.Ref{{ID: tag.ID}, {Name: "tag 4"}}`. A nonzero ID takes precedence over the name.
@@ -42,12 +41,24 @@ The tags are stored in the `tags` table. Existing names or slugs are reused, and
 ## Reading the relationship
 
 ```go
-if err := model.Load(ctx, &post, "tags"); err != nil {
-    return err
+func loadTags(ctx context.Context, post *Post) ([]tags.Tag, error) {
+    if err := model.Load(ctx, post, "tags"); err != nil {
+        return nil, err
+    }
+    return post.Tags, nil
 }
-attached := post.Tags
-posts, err := model.Query[Post]().With("tags").Get(ctx)
-related, err := model.Related[tags.Tag](&post, "tags").Get(ctx)
+```
+
+For eager loading or a relationship query, return the result and error from a function:
+
+```go
+func postsWithTags(ctx context.Context) ([]Post, error) {
+    return model.Query[Post]().With("tags").Get(ctx)
+}
+
+func relatedTags(ctx context.Context, post *Post) ([]tags.Tag, error) {
+    return model.Related[tags.Tag](post, "tags").Get(ctx)
+}
 ```
 
 Relationships never lazy-load. Native reads include every namespace. Use `tagged.Query().Get(ctx)` for display ordering, or `tagged.Query(tags.Selection{Type: &kind}).Get(ctx)` for one namespace. Match relationship tags to custom tables, morph prefixes and tag models. Native ORM reads cannot use arbitrary `PivotStore` implementations, so use `tagged.Query` when the store has extra visibility rules.
@@ -57,7 +68,7 @@ Relationships never lazy-load. Native reads include every namespace. Use `tagged
 Here's how tags can be detached:
 
 ```go
-err := tagged.Detach(ctx, tags.Names("tag 1", "tag 2"))
+return tagged.Detach(ctx, tags.Names("tag 1", "tag 2"))
 ```
 
 Unknown names are ignored. Unknown nonzero IDs return a `db.NotFoundError`. Detaching does not delete tags. `tagged.DetachAll(ctx)` removes every assignment for that model.
@@ -67,7 +78,7 @@ Unknown names are ignored. Unknown nonzero IDs return a `db.NotFoundError`. Deta
 By syncing tags, the package makes sure only the tags given are attached to the model. All other tags, including typed tags, are detached.
 
 ```go
-err := tagged.Sync(ctx, tags.Names("tag 2", "tag 3"))
+return tagged.Sync(ctx, tags.Names("tag 2", "tag 3"))
 ```
 
 An empty list clears all assignments. Use `SyncWithType` to preserve other namespaces. All newly created tags and pivot changes roll back together when an operation fails, including failures from a custom pivot store.
@@ -91,7 +102,7 @@ found, err := manager.Find(ctx, "another-tag", tags.Selection{})
 if err != nil {
     return err
 }
-err = manager.Delete(ctx, &found)
+return manager.Delete(ctx, &found)
 ```
 
 `FindOrCreate(ctx, tags.Names("one", "two"), tags.Selection{})` resolves a batch, preserves input order and reuses repeated names. `Matching([]string{"one"}, tags.Selection{AnyType: true}).Get(ctx)` finds names or slugs in every namespace without creating tags.

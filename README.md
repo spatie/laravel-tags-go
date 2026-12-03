@@ -55,17 +55,15 @@ type Post struct {
 Attach tags to a saved model, then load its relationship:
 
 ```go
-err := tags.Attach(ctx, &post, tags.Names("Go", "Web development"))
-if err != nil {
-    return err
+func tagPost(ctx context.Context, post *Post) error {
+    if err := tags.Attach(ctx, post, tags.Names("Go", "Web development")); err != nil {
+        return err
+    }
+    return model.Load(ctx, post, "tags")
 }
-if err := model.Load(ctx, &post, "tags"); err != nil {
-    return err
-}
-attached := post.Tags
 ```
 
-Pass a handler's `*web.Request` or a job's `context.Context`. The package uses the model's primary key and `MorphName`, not its route key. Native morph names default to the singular snake-case Go type name. If existing assignments use `posts`, add `func (Post) MorphName() string { return "posts" }` to preserve them.
+Import `context`, `github.com/spatie/laravel-tags-go` and `go.laravel.com/model`. After a successful call, read the loaded tags from `post.Tags`. Pass a handler's `*web.Request` or a job's `context.Context`. The package uses the model's primary key and `MorphName`, not its route key. Native morph names default to the singular snake-case Go type name. If existing assignments use `posts`, add `func (Post) MorphName() string { return "posts" }` to preserve them.
 
 Use `tags.For(ctx, &post)` for sync, detach, membership checks and ordered queries. Names resolve in the configured locale, English by default, and use the untyped namespace unless you pass a selection. Bound `Query()` reads include every type by default. Pass `tags.Selection{Type: &kind}` to select a namespace. IDs can be mixed with names using `[]tags.Ref{{ID: tag.ID}, {Name: "New tag"}}`. Reads also support `model.Query[Post]().With("tags")` and `model.Related[tags.Tag](&post, "tags")`. Relationships never lazy-load.
 

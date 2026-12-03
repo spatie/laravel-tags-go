@@ -16,7 +16,7 @@ found, err := manager.FindOrCreate(ctx, tags.Names("headline"), selection)
 In addition to names, assignment methods accept saved IDs:
 
 ```go
-err := manager.Attach(ctx, owner, []tags.Ref{{ID: found[0].ID}}, tags.Selection{})
+return tags.Attach(ctx, &post, []tags.Ref{{ID: found[0].ID}})
 ```
 
 A saved ID preserves its type when no type is specified. Passing an explicit non-nil type rejects IDs of another type.
@@ -24,14 +24,17 @@ A saved ID preserves its type when no type is specified. Passing an explicit non
 In addition to `Sync`, `SyncWithType` syncs tags on a per-type basis:
 
 ```go
-first, second := "firstType", "secondType"
-err := manager.SyncWithType(ctx, owner, tags.Names("tagA", "tagB"), tags.Selection{Type: &first})
+tagged, err := tags.For(ctx, &post)
 if err != nil {
     return err
 }
-err = manager.SyncWithType(ctx, owner, tags.Names("tagC", "tagD"), tags.Selection{Type: &second})
+first, second := "firstType", "secondType"
+if err := tagged.SyncWithType(ctx, tags.Names("tagA", "tagB"), tags.Selection{Type: &first}); err != nil {
+    return err
+}
+return tagged.SyncWithType(ctx, tags.Names("tagC", "tagD"), tags.Selection{Type: &second})
 ```
 
-This preserves other types. `SyncWithType` with `Type: nil` replaces only untyped assignments. Every supplied ID must belong to that exact namespace, including when the requested namespace is nil.
+These snippets belong in functions returning an error, with a saved `post` model. This preserves other types. `SyncWithType` with `Type: nil` replaces only untyped assignments. Every supplied ID must belong to that exact namespace, including when the requested namespace is nil.
 
 Get all tags of a specific type with `manager.Query(selection).Get(ctx)`. Get only those attached to an owner with `manager.Tags(owner, selection).Get(ctx)`. To retrieve every attached type, pass `Selection{AnyType: true}`.

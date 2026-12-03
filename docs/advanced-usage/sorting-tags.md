@@ -22,12 +22,12 @@ Positions start at one. Unlisted tags keep their existing values. Duplicate or m
 Move tags up, down, to the start or to the end:
 
 ```go
-err := manager.Move(ctx, tag.ID, -1)
-err = manager.Move(ctx, tag.ID, 1)
-err = manager.Move(ctx, tag.ID, -len(ordered))
-err = manager.Move(ctx, tag.ID, len(ordered))
-err = manager.SwapOrder(ctx, first.ID, second.ID)
+func moveUp(ctx context.Context, tag tags.Tag) error {
+    return tags.From(ctx).Move(ctx, tag.ID, -1)
+}
 ```
+
+Import `context` and `github.com/spatie/laravel-tags-go`. Pass `1` to move down, `-len(ordered)` to move to the start, or `len(ordered)` to move to the end. `manager.SwapOrder(ctx, first.ID, second.ID)` swaps two tags. Return the error from each operation.
 
 Moves clamp at the first or last position and normalize the ordered list to consecutive positions. Each operation is transactional. Coordinate concurrent reorder requests in your application if their relative order matters.
 

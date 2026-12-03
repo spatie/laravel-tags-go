@@ -3,33 +3,31 @@ title: Introduction
 weight: 1
 ---
 
-This package adds taggable behaviour to your Laravel Go models. Identify a saved model with its morph alias and numeric key to attach tags to it.
+This package adds taggable behaviour to your Laravel Go models. Pass your saved model directly to attach tags to it.
 
 Laravel Tags supports [translating tags](advanced-usage/adding-translations.md), [multiple tag types](advanced-usage/using-types.md) and [sorting tags](advanced-usage/sorting-tags.md).
 
 Here are some code examples:
 
 ```go
-manager := tags.From(ctx)
-owner := tags.Owner{Type: "posts", ID: post.ID}
-
-err := manager.Attach(ctx, owner, tags.Names("tag", "tag2"), tags.Selection{})
-if err != nil {
-    return err
+func tagPost(ctx context.Context, post *Post) error {
+    return tags.Attach(ctx, post, tags.Names("tag", "tag2"))
 }
-
-err = manager.Sync(ctx, owner, tags.Names("tag1", "tag2"), tags.Selection{})
-if err != nil {
-    return err
-}
-
-query, err := manager.Filter(ctx, model.Query[Post](), "posts.id", "posts",
-    tags.Names("tag1", "tag2"), tags.Selection{}, tags.All)
-if err != nil {
-    return err
-}
-posts, err := query.Get(ctx)
 ```
+
+To replace its tags:
+
+```go
+func syncPostTags(ctx context.Context, post *Post) error {
+    tagged, err := tags.For(ctx, post)
+    if err != nil {
+        return err
+    }
+    return tagged.Sync(ctx, tags.Names("tag1", "tag2"))
+}
+```
+
+Import `context` and `github.com/spatie/laravel-tags-go`. `Post` is your saved application model. See [using tags](basic-usage/using-tags.md) for native relationships and [retrieving tagged models](basic-usage/retrieving-tagged-models.md) for query filtering.
 
 ## Differences from PHP
 
