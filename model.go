@@ -43,6 +43,52 @@ func Attach[M any](ctx context.Context, owner *M, refs []Ref, selection ...Selec
 	return tagged.Attach(ctx, refs, selection...)
 }
 
+// Sync replaces all assignments on a saved model, including other namespaces.
+// An empty list clears every assignment. Use For with a custom tag manager.
+func Sync[M any](ctx context.Context, owner *M, refs []Ref, selection ...Selection) error {
+	tagged, err := For(ctx, owner)
+	if err != nil {
+		return err
+	}
+	return tagged.Sync(ctx, refs, selection...)
+}
+
+// SyncWithType replaces only the selected namespace on a saved model.
+func SyncWithType[M any](ctx context.Context, owner *M, refs []Ref, selection ...Selection) error {
+	tagged, err := For(ctx, owner)
+	if err != nil {
+		return err
+	}
+	return tagged.SyncWithType(ctx, refs, selection...)
+}
+
+// Detach removes assignments from a saved model without deleting tags.
+func Detach[M any](ctx context.Context, owner *M, refs []Ref, selection ...Selection) error {
+	tagged, err := For(ctx, owner)
+	if err != nil {
+		return err
+	}
+	return tagged.Detach(ctx, refs, selection...)
+}
+
+// DetachAll removes every assignment from a saved model.
+func DetachAll[M any](ctx context.Context, owner *M) error {
+	tagged, err := For(ctx, owner)
+	if err != nil {
+		return err
+	}
+	return tagged.DetachAll(ctx)
+}
+
+// HasTag checks a saved model's assignments without loading its relationship.
+func HasTag[M any](ctx context.Context, owner *M, ref Ref, selection ...Selection) (bool, error) {
+	tagged, err := For(ctx, owner)
+	if err != nil {
+		return false, err
+	}
+	return tagged.HasTag(ctx, ref, selection...)
+}
+
 func selectionOrDefault(selections []Selection) Selection {
 	if len(selections) > 0 {
 		return selections[0]

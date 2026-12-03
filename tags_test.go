@@ -315,8 +315,26 @@ func TestModelTagsUseNativeRelationships(t *testing.T) {
 	if len(loaded.Tags) != 3 {
 		t.Fatalf("eager tags: %+v", loaded.Tags)
 	}
-	must(t, bound.Sync(ctx, tags.Names("Go")))
-	present, err := bound.HasTag(ctx, tags.Ref{Name: "Web development"})
+	must(t, tags.SyncWithType(ctx, &post, tags.Names("Announcement"), tags.Selection{Type: ptr("news")}))
+	present, err := tags.HasTag(ctx, &post, tags.Ref{Name: "Announcement"}, tags.Selection{Type: ptr("news")})
+	must(t, err)
+	if !present {
+		t.Fatal("typed sync lost selection")
+	}
+	present, err = tags.HasTag(ctx, &post, tags.Ref{Name: "Go"})
+	must(t, err)
+	if !present {
+		t.Fatal("typed sync removed untyped tag")
+	}
+	must(t, tags.Detach(ctx, &post, tags.Names("Announcement"), tags.Selection{Type: ptr("news")}))
+	present, err = tags.HasTag(ctx, &post, tags.Ref{Name: "Announcement"}, tags.Selection{Type: ptr("news")})
+	must(t, err)
+	if present {
+		t.Fatal("detach kept assignment")
+	}
+	must(t, tags.Attach(ctx, &post, tags.Names("Release"), tags.Selection{Type: ptr("news")}))
+	must(t, tags.Sync(ctx, &post, tags.Names("Go")))
+	present, err = tags.HasTag(ctx, &post, tags.Ref{Name: "Web development"})
 	must(t, err)
 	if present {
 		t.Fatal("sync retained removed tag")
@@ -326,11 +344,24 @@ func TestModelTagsUseNativeRelationships(t *testing.T) {
 	if len(related) != 1 || related[0].Name.V["en"] != "Go" {
 		t.Fatalf("related tags: %+v", related)
 	}
-	must(t, bound.DetachAll(ctx))
+	must(t, tags.DetachAll(ctx, &post))
 	left, err := bound.Query().Count(ctx)
 	must(t, err)
 	if left != 0 {
 		t.Fatal("detach left tags attached")
+	}
+	for _, invalid := range []*Post{nil, {}} {
+		for _, write := range []func(context.Context, *Post, []tags.Ref, ...tags.Selection) error{tags.Sync[Post], tags.SyncWithType[Post], tags.Detach[Post]} {
+			if err := write(ctx, invalid, tags.Names("invalid")); err == nil {
+				t.Fatal("invalid model accepted")
+			}
+		}
+		if err := tags.DetachAll(ctx, invalid); err == nil {
+			t.Fatal("invalid model cleanup accepted")
+		}
+		if has, err := tags.HasTag(ctx, invalid, tags.Ref{Name: "Go"}); has || err == nil {
+			t.Fatalf("invalid model check: %v %v", has, err)
+		}
 	}
 }
 

@@ -21,7 +21,7 @@ Requires Go 1.27 or newer and Laravel Go `go.laravel.com v0.1.0`.
 Translation support uses [Translatable Go](https://github.com/spatie/laravel-translatable-go) v0.1.1, installed automatically as a Go module dependency.
 
 ```sh
-go get github.com/spatie/laravel-tags-go@v0.1.1
+go get github.com/spatie/laravel-tags-go@v0.1.2
 ```
 
 Install the package explicitly in `bootstrap/app.go`:
@@ -65,7 +65,19 @@ func tagPost(ctx context.Context, post *Post) error {
 
 Import `context`, `github.com/spatie/laravel-tags-go` and `go.laravel.com/model`. After a successful call, read the loaded tags from `post.Tags`. Pass a handler's `*web.Request` or a job's `context.Context`. The package uses the model's primary key and `MorphName`, not its route key. Native morph names default to the singular snake-case Go type name. If existing assignments use `posts`, add `func (Post) MorphName() string { return "posts" }` to preserve them.
 
-Use `tags.For(ctx, &post)` for sync, detach, membership checks and ordered queries. Names resolve in the configured locale, English by default, and use the untyped namespace unless you pass a selection. Bound `Query()` reads include every type by default. Pass `tags.Selection{Type: &kind}` to select a namespace. IDs can be mixed with names using `[]tags.Ref{{ID: tag.ID}, {Name: "New tag"}}`. Reads also support `model.Query[Post]().With("tags")` and `model.Related[tags.Tag](&post, "tags")`. Relationships never lazy-load.
+`Sync`, `SyncWithType`, `Detach`, `DetachAll` and `HasTag` also take the model directly:
+
+```go
+func replacePostTags(ctx context.Context, post *Post) error {
+    return tags.Sync(ctx, post, tags.Names("Go", "Laravel"))
+}
+
+func removePostTag(ctx context.Context, post *Post) error {
+    return tags.Detach(ctx, post, tags.Names("Laravel"))
+}
+```
+
+Use `tags.For(ctx, &post)` to reuse bound operations or build ordered queries. Names resolve in the configured locale, English by default, and use the untyped namespace unless you pass a selection. `Sync` replaces every assignment, while `SyncWithType` preserves other namespaces. Both accept an empty list to clear their scope. Bound `Query()` reads include every type by default. Pass `tags.Selection{Type: &kind}` to select a namespace. IDs can be mixed with names using `[]tags.Ref{{ID: tag.ID}, {Name: "New tag"}}`. Reads also support `model.Query[Post]().With("tags")` and `model.Related[tags.Tag](&post, "tags")`. Relationships never lazy-load.
 
 Custom tag models use `NewFor` and a typed `Adapter`, then `tags.FromFor[CustomTag](ctx).For(&post)`. A `PivotStore` replaces pivot behavior, and `Config.Slugger` replaces slug generation. These replacements are used for persistence, assignments and queries. Match native relationship tags to your selected table, morph prefix and custom tag type. Arbitrary non-SQL pivot stores use the bound `Query` instead. See [using your own tag model](docs/advanced-usage/using-your-own-tag-model.md).
 

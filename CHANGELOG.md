@@ -2,6 +2,11 @@
 
 All notable changes will be documented here.
 
+## 0.1.2 - 2026-12-03
+
+- Add model-first `Sync`, `SyncWithType`, `Detach`, `DetachAll` and `HasTag` shortcuts matching `Attach`.
+- Keep bound operations and custom tag managers, selections and pivot stores unchanged.
+
 ## 0.1.1 - 2026-12-03
 
 - Add model-bound tag operations using native primary keys and morph aliases.

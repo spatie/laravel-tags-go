@@ -6,7 +6,7 @@ weight: 4
 You can install the package with Go:
 
 ```sh
-go get github.com/spatie/laravel-tags-go@v0.1.1
+go get github.com/spatie/laravel-tags-go@v0.1.2
 ```
 
 Add the package to `Packages` in `bootstrap/app.go`:

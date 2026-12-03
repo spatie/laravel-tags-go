@@ -19,15 +19,13 @@ To replace its tags:
 
 ```go
 func syncPostTags(ctx context.Context, post *Post) error {
-    tagged, err := tags.For(ctx, post)
-    if err != nil {
-        return err
-    }
-    return tagged.Sync(ctx, tags.Names("tag1", "tag2"))
+    return tags.Sync(ctx, post, tags.Names("tag1", "tag2"))
 }
 ```
 
 Import `context` and `github.com/spatie/laravel-tags-go`. `Post` is your saved application model. See [using tags](basic-usage/using-tags.md) for native relationships and [retrieving tagged models](basic-usage/retrieving-tagged-models.md) for query filtering.
+
+`SyncWithType`, `Detach`, `DetachAll` and `HasTag` also accept the model directly. They retain configured locales, selections and pivot behavior. Keep `For` for reusable operations, ordered queries and custom tag managers.
 
 ## Differences from PHP
 

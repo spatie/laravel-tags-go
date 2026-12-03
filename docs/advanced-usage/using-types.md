@@ -24,15 +24,11 @@ A saved ID preserves its type when no type is specified. Passing an explicit non
 In addition to `Sync`, `SyncWithType` syncs tags on a per-type basis:
 
 ```go
-tagged, err := tags.For(ctx, &post)
-if err != nil {
-    return err
-}
 first, second := "firstType", "secondType"
-if err := tagged.SyncWithType(ctx, tags.Names("tagA", "tagB"), tags.Selection{Type: &first}); err != nil {
+if err := tags.SyncWithType(ctx, &post, tags.Names("tagA", "tagB"), tags.Selection{Type: &first}); err != nil {
     return err
 }
-return tagged.SyncWithType(ctx, tags.Names("tagC", "tagD"), tags.Selection{Type: &second})
+return tags.SyncWithType(ctx, &post, tags.Names("tagC", "tagD"), tags.Selection{Type: &second})
 ```
 
 These snippets belong in functions returning an error, with a saved `post` model. This preserves other types. `SyncWithType` with `Type: nil` replaces only untyped assignments. Every supplied ID must belong to that exact namespace, including when the requested namespace is nil.

@@ -14,7 +14,7 @@ type Post struct {
 
 The native morph alias is `post` by default. Add `func (Post) MorphName() string { return "posts" }` if existing rows use `posts`. Two model types can have the same numeric ID without sharing tags. The package uses the native primary key, never a custom route key, and rejects nil or unsaved models.
 
-Bind operations to a saved model:
+Pass a saved model directly to `Attach`, `Sync`, `SyncWithType`, `Detach`, `DetachAll` or `HasTag` for a single operation. Bind it once when reusing operations or building ordered queries:
 
 ```go
 tagged, err := tags.For(ctx, &post)
@@ -68,17 +68,17 @@ Relationships never lazy-load. Native reads include every namespace. Use `tagged
 Here's how tags can be detached:
 
 ```go
-return tagged.Detach(ctx, tags.Names("tag 1", "tag 2"))
+return tags.Detach(ctx, &post, tags.Names("tag 1", "tag 2"))
 ```
 
-Unknown names are ignored. Unknown nonzero IDs return a `db.NotFoundError`. Detaching does not delete tags. `tagged.DetachAll(ctx)` removes every assignment for that model.
+Unknown names are ignored. Unknown nonzero IDs return a `db.NotFoundError`. Detaching does not delete tags. `tags.DetachAll(ctx, &post)` removes every assignment for that model. Bound methods such as `tagged.DetachAll(ctx)` remain available.
 
 ## Syncing tags
 
 By syncing tags, the package makes sure only the tags given are attached to the model. All other tags, including typed tags, are detached.
 
 ```go
-return tagged.Sync(ctx, tags.Names("tag 2", "tag 3"))
+return tags.Sync(ctx, &post, tags.Names("tag 2", "tag 3"))
 ```
 
 An empty list clears all assignments. Use `SyncWithType` to preserve other namespaces. All newly created tags and pivot changes roll back together when an operation fails, including failures from a custom pivot store.
@@ -124,7 +124,7 @@ Fetch all registered tag types with `manager.Types(ctx)`. The result contains di
 ## Checking if a model has a tag
 
 ```go
-has, err := tagged.HasTag(ctx, tags.Ref{Name: "tag 1"})
+has, err := tags.HasTag(ctx, &post, tags.Ref{Name: "tag 1"})
 ```
 
 You can pass an ID instead, or set `Selection.Type` to check a specific type. Unlike PHP's loaded-collection check, this checks the stored assignments and accepts either the localized name or slug.
@@ -135,11 +135,7 @@ Create the model first, then attach tags in one `db.Transaction` when creation m
 
 ```go
 func (post *Post) Deleting(ctx context.Context) error {
-    tagged, err := tags.For(ctx, post)
-    if err != nil {
-        return err
-    }
-    return tagged.DetachAll(ctx)
+    return tags.DetachAll(ctx, post)
 }
 ```
 

@@ -145,7 +145,8 @@ func TestPivotFailureRollsBackNewTagsAndAssignments(t *testing.T) {
 		c.Pivots = rejectedPivots{tags.SQLPivots{Table: c.Table, MorphName: c.MorphName}}
 	}))
 	ctx := client.Context()
-	err := tags.From(ctx).Attach(ctx, tags.Owner{Type: "posts", ID: 12}, tags.Names("Uncommitted"), tags.Selection{})
+	post := Post{ID: 12}
+	err := tags.Sync(ctx, &post, tags.Names("Uncommitted"))
 	if !errors.Is(err, errPivot) {
 		t.Fatalf("failure not returned: %v", err)
 	}
