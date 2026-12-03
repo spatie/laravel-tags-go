@@ -12,9 +12,11 @@ go get github.com/spatie/laravel-tags-go@v0.1.2
 Add the package to `Packages` in `bootstrap/app.go`:
 
 ```go
-laravel.Options{
-    Packages: []laravel.Package{tags.New()},
-    Drivers: []db.Driver{sqlite.Driver},
+func Options() laravel.Options {
+	return laravel.Options{
+		Packages: []laravel.Package{tags.New()},
+		Drivers:  []db.Driver{sqlite.Driver},
+	}
 }
 ```
 
@@ -26,23 +28,25 @@ After configuring `DATABASE_URL`, create the `tags` and `taggables` tables by ru
 laravel migrate
 ```
 
-The package registers forward-only migrations. No schema changes happen during application registration. Existing PHP tables do not need to be recreated. Set `Migrate` to false when reusing them or registering your own schema.
+Set `Migrate` to false when reusing existing tables or registering your own migrations. The default schema uses numeric model keys.
 
 You can optionally customize the configuration in Go:
 
 ```go
-tags.New(func(c *tags.Config) {
-    c.Locale = "nl"
-    c.Translations.FallbackLocale = "en"
-    c.Table = "taggables"
-    c.MorphName = "taggable"
-    c.Migrate = true
-    c.Slugger = func(name, locale string) string {
-        return str.Slug(str.ASCII(name))
-    }
-})
+func tagOptions() laravel.Options {
+	return laravel.Options{Packages: []laravel.Package{
+		tags.New(func(c *tags.Config) {
+			c.Locale = "nl"
+			c.Table = "taggables"
+			c.MorphName = "taggable"
+			c.Slugger = func(name, locale string) string {
+				return str.Slug(str.ASCII(name))
+			}
+		}),
+	}}
+}
 ```
 
-`str` is `go.laravel.com/str`. The default slugger also replaces `@` with `at`. `TAGS_LOCALE`, `TAGS_TABLE` and `TAGS_MORPH_NAME` supply environment defaults. Configuration callbacks run afterward and take precedence. A package value can be reused across isolated applications without sharing its manager state.
+`str` is `go.laravel.com/str`. You can also set `TAGS_LOCALE`, `TAGS_TABLE` and `TAGS_MORPH_NAME` in your environment. The configuration callback takes precedence.
 
-Use `NewFor` to select a custom tag model and `Config.Pivots` for a custom pivot store. Do not register a second manager to override the first one. Laravel Go v0.1.0 returns the first service with a matching type.
+See [using your own tag model](advanced-usage/using-your-own-tag-model.md) to customize the tag model or pivot store.

@@ -3,52 +3,66 @@ title: Retrieving tagged models
 weight: 2
 ---
 
-The package provides `Filter` with `Any`, `All` and `Without` match modes to help you find models with certain tags. It returns a composable native model query and never creates tags.
+The package provides `Filter` with `Any` and `All` modes to help you find models with certain tags. Set `AnyType` to find tags across all types.
 
 ### With any tags
 
-The `Any` mode returns models that have one or more of the given tags. Set `Selection.Type` to look for a specified type. Without it, only untyped tags match.
+The `Any` mode returns models that have one or more of the given tags attached. Without a type, it only looks for tags that have no type:
 
 ```go
-query, err := manager.Filter(ctx, model.Query[Post](), "posts.id", "posts",
-    tags.Names("tag 1", "tag 2"), tags.Selection{}, tags.Any)
-if err != nil {
-    return err
+func postsWithAnyTags(ctx context.Context) ([]Post, error) {
+	query, err := tags.From(ctx).Filter(ctx, model.Query[Post](), "posts.id", "post",
+		tags.Names("tag 1", "tag 2"), tags.Selection{}, tags.Any)
+	if err != nil {
+		return nil, err
+	}
+	return query.Get(ctx)
 }
-posts, err := query.OrderBy("id").Get(ctx)
 ```
 
-`posts.id` is the qualified owner key, and `posts` is the stored morph alias. These must describe the query's model. Use application-defined identifiers, not request input.
+`posts.id` is the qualified model key and `post` is its morph name. Use the names declared by your model. Set `Selection.Type` to look for tags with a specific type.
 
 ### With all tags
 
-The `All` mode returns only models that have all the given tags. A non-existing name or a correct name with the wrong type matches no models.
+The `All` mode returns only models that have all the given tags attached. A non-existing tag, or a correct name with the wrong type, returns no models:
 
 ```go
-query, err := manager.Filter(ctx, model.Query[Post](), "posts.id", "posts",
-    tags.Names("tag 1", "tag 2"), tags.Selection{}, tags.All)
+func postsWithAllTags(ctx context.Context) ([]Post, error) {
+	query, err := tags.From(ctx).Filter(ctx, model.Query[Post](), "posts.id", "post",
+		tags.Names("tag 1", "tag 2"), tags.Selection{}, tags.All)
+	if err != nil {
+		return nil, err
+	}
+	return query.Get(ctx)
+}
 ```
 
 ### With any tags of any type
 
-Set `AnyType` to remove namespace restrictions on names and slugs:
+Use `AnyType` to find models with one or more of the given tags, without restricting names to a type:
 
 ```go
-query, err := manager.Filter(ctx, model.Query[Post](), "posts.id", "posts",
-    tags.Names("tag 1", "tag 2"), tags.Selection{AnyType: true}, tags.Any)
+func postsWithAnyTagType(ctx context.Context) ([]Post, error) {
+	query, err := tags.From(ctx).Filter(ctx, model.Query[Post](), "posts.id", "post",
+		tags.Names("tag 1", "tag 2"), tags.Selection{AnyType: true}, tags.Any)
+	if err != nil {
+		return nil, err
+	}
+	return query.Get(ctx)
+}
 ```
 
 ### With all tags of any type
 
-Combine `AnyType` with `All` to require every matching tag across types. If the same name identifies tags in two types, both tag IDs must be attached. A missing name matches no models.
+Combine `AnyType` with `All` to require all matching tags across types:
 
 ```go
-query, err := manager.Filter(ctx, model.Query[Post](), "posts.id", "posts",
-    tags.Names("tag 1", "tag 2"), tags.Selection{AnyType: true}, tags.All)
+func postsWithAllTagTypes(ctx context.Context) ([]Post, error) {
+	query, err := tags.From(ctx).Filter(ctx, model.Query[Post](), "posts.id", "post",
+		tags.Names("tag 1", "tag 2"), tags.Selection{AnyType: true}, tags.All)
+	if err != nil {
+		return nil, err
+	}
+	return query.Get(ctx)
+}
 ```
-
-### Without tags and with tags of a type
-
-Use `Without` to exclude owners with any matching tag. `FilterTypes(ctx, query, "posts.id", "posts", []string{"news", "blog"})` matches at least one tag in any listed type.
-
-An empty `Any` list matches nothing. Empty `All` and `Without` lists leave the owner set unchanged. Unknown names are ignored for `Any` and `Without`. Unknown nonzero IDs return an error.
