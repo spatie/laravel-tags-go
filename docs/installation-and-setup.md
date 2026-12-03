@@ -33,6 +33,7 @@ You can optionally customize the configuration in Go:
 ```go
 tags.New(func(c *tags.Config) {
     c.Locale = "nl"
+    c.Translations.FallbackLocale = "en"
     c.Table = "taggables"
     c.MorphName = "taggable"
     c.Migrate = true

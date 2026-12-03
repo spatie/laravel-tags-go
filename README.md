@@ -18,6 +18,8 @@ We highly appreciate you sending us a postcard from your hometown, mentioning wh
 
 Requires Go 1.27 or newer and Laravel Go `go.laravel.com v0.1.0`.
 
+Translation support uses [Translatable Go](https://github.com/spatie/laravel-translatable-go) v0.1.0, installed automatically as a Go module dependency.
+
 ```sh
 go get github.com/spatie/laravel-tags-go@v0.1.0
 ```
