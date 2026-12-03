@@ -3,45 +3,71 @@ title: Using tags
 weight: 1
 ---
 
-To make a saved model taggable, identify it with its morph alias and numeric primary key:
+Declare a native relationship on your model, without embedding a base model or a stateful trait:
 
 ```go
-manager := tags.From(ctx)
-owner := tags.Owner{Type: "posts", ID: post.ID}
+type Post struct {
+    ID   int64      `json:"id"`
+    Tags []tags.Tag `json:"tags,omitzero" model:"morph_to_many,name=taggable"`
+}
 ```
 
-Use a stable alias. Two models can have the same numeric ID without sharing tags when their aliases differ.
+The native morph alias is `post` by default. Add `func (Post) MorphName() string { return "posts" }` if existing rows use `posts`. Two model types can have the same numeric ID without sharing tags. The package uses the native primary key, never a custom route key, and rejects nil or unsaved models.
+
+Bind operations to a saved model:
+
+```go
+tagged, err := tags.For(ctx, &post)
+if err != nil {
+    return err
+}
+```
+
+A custom manager uses `tags.FromFor[CustomTag](ctx).For(&post)`. Its model adapter, slugger and pivot store still handle every operation. The explicit `Owner` and manager methods remain available for low-level integrations.
 
 ## Attaching tags
 
 Here's how you can add some tags:
 
 ```go
-err := manager.Attach(ctx, owner, tags.Names("tag 1"), tags.Selection{})
+err := tags.Attach(ctx, &post, tags.Names("tag 1"))
 if err != nil {
     return err
 }
-err = manager.Attach(ctx, owner, tags.Names("tag 2", "tag 3"), tags.Selection{})
+err = tagged.Attach(ctx, tags.Names("tag 2", "tag 3"))
 ```
 
 The tags are stored in the `tags` table. Existing names or slugs are reused, and a model has each tag attached only once. Mix saved tags with names using `[]tags.Ref{{ID: tag.ID}, {Name: "tag 4"}}`. A nonzero ID takes precedence over the name.
+
+## Reading the relationship
+
+```go
+if err := model.Load(ctx, &post, "tags"); err != nil {
+    return err
+}
+attached := post.Tags
+posts, err := model.Query[Post]().With("tags").Get(ctx)
+related, err := model.Related[tags.Tag](&post, "tags").Get(ctx)
+```
+
+Relationships never lazy-load. Native reads include every namespace. Use `tagged.Query().Get(ctx)` for display ordering, or `tagged.Query(tags.Selection{Type: &kind}).Get(ctx)` for one namespace. Match relationship tags to custom tables, morph prefixes and tag models. Native ORM reads cannot use arbitrary `PivotStore` implementations, so use `tagged.Query` when the store has extra visibility rules.
 
 ## Detaching tags
 
 Here's how tags can be detached:
 
 ```go
-err := manager.Detach(ctx, owner, tags.Names("tag 1", "tag 2"), tags.Selection{})
+err := tagged.Detach(ctx, tags.Names("tag 1", "tag 2"))
 ```
 
-Unknown names are ignored. Unknown nonzero IDs return a `db.NotFoundError`. Detaching does not delete tags. `DetachAll(ctx, owner)` removes every assignment for that owner.
+Unknown names are ignored. Unknown nonzero IDs return a `db.NotFoundError`. Detaching does not delete tags. `tagged.DetachAll(ctx)` removes every assignment for that model.
 
 ## Syncing tags
 
 By syncing tags, the package makes sure only the tags given are attached to the model. All other tags, including typed tags, are detached.
 
 ```go
-err := manager.Sync(ctx, owner, tags.Names("tag 2", "tag 3"), tags.Selection{})
+err := tagged.Sync(ctx, tags.Names("tag 2", "tag 3"))
 ```
 
 An empty list clears all assignments. Use `SyncWithType` to preserve other namespaces. All newly created tags and pivot changes roll back together when an operation fails, including failures from a custom pivot store.
@@ -51,6 +77,7 @@ An empty list clears all assignments. Use `SyncWithType` to preserve other names
 Tags are stored in the `tags` table and can be managed with the manager:
 
 ```go
+manager := tags.From(ctx)
 tag, err := manager.Create(ctx, map[string]string{"en": "my tag"}, nil)
 if err != nil {
     return err
@@ -86,7 +113,7 @@ Fetch all registered tag types with `manager.Types(ctx)`. The result contains di
 ## Checking if a model has a tag
 
 ```go
-has, err := manager.HasTag(ctx, owner, tags.Ref{Name: "tag 1"}, tags.Selection{})
+has, err := tagged.HasTag(ctx, tags.Ref{Name: "tag 1"})
 ```
 
 You can pass an ID instead, or set `Selection.Type` to check a specific type. Unlike PHP's loaded-collection check, this checks the stored assignments and accepts either the localized name or slug.
@@ -97,7 +124,11 @@ Create the model first, then attach tags in one `db.Transaction` when creation m
 
 ```go
 func (post *Post) Deleting(ctx context.Context) error {
-    return tags.From(ctx).DetachAll(ctx, tags.Owner{Type: "posts", ID: post.ID})
+    tagged, err := tags.For(ctx, post)
+    if err != nil {
+        return err
+    }
+    return tagged.DetachAll(ctx)
 }
 ```
 

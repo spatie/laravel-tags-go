@@ -3,7 +3,7 @@ module github.com/spatie/laravel-tags-go
 go 1.27
 
 require (
-	github.com/spatie/laravel-translatable-go v0.1.0
+	github.com/spatie/laravel-translatable-go v0.1.1
 	go.laravel.com v0.1.0
 )
 

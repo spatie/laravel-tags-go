@@ -18,10 +18,10 @@ We highly appreciate you sending us a postcard from your hometown, mentioning wh
 
 Requires Go 1.27 or newer and Laravel Go `go.laravel.com v0.1.0`.
 
-Translation support uses [Translatable Go](https://github.com/spatie/laravel-translatable-go) v0.1.0, installed automatically as a Go module dependency.
+Translation support uses [Translatable Go](https://github.com/spatie/laravel-translatable-go) v0.1.1, installed automatically as a Go module dependency.
 
 ```sh
-go get github.com/spatie/laravel-tags-go@v0.1.0
+go get github.com/spatie/laravel-tags-go@v0.1.1
 ```
 
 Install the package explicitly in `bootstrap/app.go`:
@@ -43,21 +43,33 @@ Register your application's database driver and run `laravel migrate` to create 
 
 ## Usage
 
-```go
-manager := tags.From(ctx)
-owner := tags.Owner{Type: "posts", ID: post.ID}
+Declare a native relationship on your application model:
 
-err := manager.Attach(ctx, owner, tags.Names("Go", "Web development"), tags.Selection{})
+```go
+type Post struct {
+    ID   int64      `json:"id"`
+    Tags []tags.Tag `json:"tags,omitzero" model:"morph_to_many,name=taggable"`
+}
+```
+
+Attach tags to a saved model, then load its relationship:
+
+```go
+err := tags.Attach(ctx, &post, tags.Names("Go", "Web development"))
 if err != nil {
     return err
 }
-
-attached, err := manager.Tags(owner, tags.Selection{AnyType: true}).Get(ctx)
+if err := model.Load(ctx, &post, "tags"); err != nil {
+    return err
+}
+attached := post.Tags
 ```
 
-Pass a handler's `*web.Request` or a job's `context.Context`. Names resolve in the configured locale, English by default. `Selection{}` selects untyped tags, while `AnyType: true` includes every type. IDs can be mixed with names using `[]tags.Ref{{ID: tag.ID}, {Name: "New tag"}}`.
+Pass a handler's `*web.Request` or a job's `context.Context`. The package uses the model's primary key and `MorphName`, not its route key. Native morph names default to the singular snake-case Go type name. If existing assignments use `posts`, add `func (Post) MorphName() string { return "posts" }` to preserve them.
 
-Custom tag models use `NewFor` and a typed `Adapter`. A `PivotStore` replaces pivot behavior, and `Config.Slugger` replaces slug generation. These replacements are used for persistence, assignments and queries. See [using your own tag model](docs/advanced-usage/using-your-own-tag-model.md).
+Use `tags.For(ctx, &post)` for sync, detach, membership checks and ordered queries. Names resolve in the configured locale, English by default, and use the untyped namespace unless you pass a selection. Bound `Query()` reads include every type by default. Pass `tags.Selection{Type: &kind}` to select a namespace. IDs can be mixed with names using `[]tags.Ref{{ID: tag.ID}, {Name: "New tag"}}`. Reads also support `model.Query[Post]().With("tags")` and `model.Related[tags.Tag](&post, "tags")`. Relationships never lazy-load.
+
+Custom tag models use `NewFor` and a typed `Adapter`, then `tags.FromFor[CustomTag](ctx).For(&post)`. A `PivotStore` replaces pivot behavior, and `Config.Slugger` replaces slug generation. These replacements are used for persistence, assignments and queries. Match native relationship tags to your selected table, morph prefix and custom tag type. Arbitrary non-SQL pivot stores use the bound `Query` instead. See [using your own tag model](docs/advanced-usage/using-your-own-tag-model.md).
 
 See the [documentation](https://spatie.be/docs/laravel-tags-go/v1/introduction).
 

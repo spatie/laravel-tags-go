@@ -34,9 +34,12 @@ func ExampleNames() {
 }
 
 type Post struct {
-	ID    int64  `json:"id"`
-	Title string `json:"title"`
+	ID    int64      `json:"id"`
+	Title string     `json:"title"`
+	Tags  []tags.Tag `json:"tags,omitzero" model:"morph_to_many,name=taggable"`
 }
+
+func (Post) MorphName() string { return "posts" }
 
 func (p *Post) Deleting(ctx context.Context) error {
 	return tags.From(ctx).DetachAll(ctx, tags.Owner{Type: "posts", ID: p.ID})
@@ -280,6 +283,55 @@ func TestOrderingAndValidation(t *testing.T) {
 		t.Fatalf("cancellation: %v", err)
 	}
 	client.AssertDatabaseCount("tags", 3)
+}
+
+func TestModelTagsUseNativeRelationships(t *testing.T) {
+	client := newApp(t, tags.New())
+	ctx := client.Context()
+	post := Post{Title: "Model tags"}
+	if err := tags.Attach(ctx, &post, tags.Names("unsaved")); err == nil {
+		t.Fatal("unsaved model accepted")
+	}
+	if _, err := tags.For[Post](ctx, nil); err == nil {
+		t.Fatal("nil model accepted")
+	}
+	must(t, model.Create(ctx, &post))
+	must(t, tags.Attach(ctx, &post, tags.Names("Go", "Web development", "Go")))
+	bound, err := tags.For(ctx, &post)
+	must(t, err)
+	must(t, bound.Attach(ctx, tags.Names("Go")))
+	must(t, bound.Attach(ctx, tags.Names("Release"), tags.Selection{Type: ptr("news")}))
+	count, err := bound.Query().Count(ctx)
+	must(t, err)
+	if count != 3 {
+		t.Fatalf("default bound query excluded typed tags: %d", count)
+	}
+	must(t, model.Load(ctx, &post, "tags"))
+	if len(post.Tags) != 3 {
+		t.Fatalf("native tags: %+v", post.Tags)
+	}
+	loaded, err := model.Query[Post]().With("tags").Find(ctx, post.ID)
+	must(t, err)
+	if len(loaded.Tags) != 3 {
+		t.Fatalf("eager tags: %+v", loaded.Tags)
+	}
+	must(t, bound.Sync(ctx, tags.Names("Go")))
+	present, err := bound.HasTag(ctx, tags.Ref{Name: "Web development"})
+	must(t, err)
+	if present {
+		t.Fatal("sync retained removed tag")
+	}
+	related, err := model.Related[tags.Tag](&post, "tags").Get(ctx)
+	must(t, err)
+	if len(related) != 1 || related[0].Name.V["en"] != "Go" {
+		t.Fatalf("related tags: %+v", related)
+	}
+	must(t, bound.DetachAll(ctx))
+	left, err := bound.Query().Count(ctx)
+	must(t, err)
+	if left != 0 {
+		t.Fatal("detach left tags attached")
+	}
 }
 
 func TestPackageReuseAndConfigurationPrecedence(t *testing.T) {

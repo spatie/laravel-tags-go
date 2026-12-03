@@ -83,8 +83,9 @@ func TestCustomModelAndPivotAreUsedAcrossEveryOperation(t *testing.T) {
 	m := tags.FromFor[CustomTag](ctx)
 	post := Post{Title: "custom"}
 	must(t, model.Create(ctx, &post))
-	owner := tags.Owner{Type: "posts", ID: post.ID}
-	must(t, m.Attach(ctx, owner, tags.Names("Label"), tags.Selection{}))
+	tagged, err := m.For(&post)
+	must(t, err)
+	must(t, tagged.Attach(ctx, tags.Names("Label")))
 	tag, err := m.Find(ctx, "custom-nl-LABEL", tags.Selection{})
 	must(t, err)
 	if tag.Color != "green" || tag.Name.V["nl"] != "Label" {
@@ -92,7 +93,7 @@ func TestCustomModelAndPivotAreUsedAcrossEveryOperation(t *testing.T) {
 	}
 	tag.Name.V["nl"] = "Nieuw"
 	must(t, m.Save(ctx, &tag))
-	loaded, err := m.Tags(owner, tags.Selection{}).First(ctx)
+	loaded, err := tagged.Query().First(ctx)
 	must(t, err)
 	if loaded.Color != "blue" || loaded.Slug.V["nl"] != "custom-nl-NIEUW" {
 		t.Fatalf("custom save/assignment not used: %+v", loaded)
@@ -104,7 +105,7 @@ func TestCustomModelAndPivotAreUsedAcrossEveryOperation(t *testing.T) {
 	if count != 1 {
 		t.Fatal("custom pivot filter not used")
 	}
-	err = m.Attach(ctx, owner, tags.Names("Should roll back", "Rejected"), tags.Selection{})
+	err = tagged.Attach(ctx, tags.Names("Should roll back", "Rejected"))
 	if !errors.Is(err, tags.ErrInvalidNames) {
 		t.Fatalf("custom translation mutator failure: %v", err)
 	}
@@ -121,8 +122,8 @@ func TestCustomModelAndPivotAreUsedAcrossEveryOperation(t *testing.T) {
 	}
 	must(t, m.DetachAll(ctx, manual))
 	client.AssertDatabaseHas("assignments", db.Values{"owner_id": manual.ID})
-	must(t, m.Sync(ctx, owner, tags.Names("Other"), tags.Selection{}))
-	must(t, m.Detach(ctx, owner, tags.Names("Other"), tags.Selection{}))
+	must(t, tagged.Sync(ctx, tags.Names("Other")))
+	must(t, tagged.Detach(ctx, tags.Names("Other")))
 	client.AssertDatabaseCount("assignments", 1)
 	must(t, m.Delete(ctx, &tag))
 	client.AssertDatabaseCount("assignments", 0)

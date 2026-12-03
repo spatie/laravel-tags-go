@@ -3,7 +3,7 @@ title: Sorting tags
 weight: 3
 ---
 
-Whenever a tag is created through the manager, its `order_column` is set to the highest value in that column plus one. Ordering is global, not per type. A custom model constructor can override the initial order.
+Whenever a tag is created through the manager, its `order_column` is set to the highest value in that column plus one. Ordering is global, not per type. The manager assigns this value after calling your custom model constructor. To change it afterward, update `OrderColumn` and call `Save` or use the ordering methods below.
 
 ```go
 ordered, err := manager.Query(tags.Selection{AnyType: true}).Get(ctx)
