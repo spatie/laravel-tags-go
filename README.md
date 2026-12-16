@@ -16,12 +16,12 @@ We highly appreciate you sending us a postcard from your hometown, mentioning wh
 
 ## Installation
 
-Requires Go 1.27 or newer and Laravel Go `go.laravel.com v0.1.0`.
+Requires Go 1.27 or newer and Laravel Go `go.laravel.com v0.4.0`.
 
 Translation support uses [Translatable Go](https://github.com/spatie/laravel-translatable-go) v0.1.1, installed automatically as a Go module dependency.
 
 ```sh
-go get github.com/spatie/laravel-tags-go@v0.1.2
+go get github.com/spatie/laravel-tags-go@v0.1.3
 ```
 
 Install the package explicitly in `bootstrap/app.go`:
